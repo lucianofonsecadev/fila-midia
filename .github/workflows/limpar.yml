@@ -1,0 +1,26 @@
+name: Limpar
+# Apaga os arquivos AAAA-MM-DD-*.mp4 com mais de 3 dias e refaz o histórico, para não acumular.
+on:
+  schedule:
+    - cron: "41 9 * * *"
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: limpar
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          limite=$(date -u -d '3 days ago' +%F); n=0
+          for f in 20??-??-??-*.mp4; do
+            [ -e "$f" ] || continue
+            if [[ "${f:0:10}" < "$limite" ]]; then git rm -q "$f"; n=$((n+1)); fi
+          done
+          [ "$n" = 0 ] && exit 0
+          git config user.name limpeza; git config user.email limpeza@users.noreply.github.com
+          git checkout -q --orphan novo; git commit -qm fila
+          git push --force-with-lease=main:${GITHUB_SHA} origin novo:main
